@@ -1,0 +1,30 @@
+# Segredos e ambiente
+.env
+.env.local
+.env.*.local
+
+# Dados gerados (banco local, arquivos brutos, backups, logs, quarentena)
+data/
+!docs/exemplos/
+
+# Python
+services/etl/.venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+services/etl/bussola_etl.egg-info/
+
+# Node / Next.js
+node_modules/
+apps/web/.next/
+apps/web/out/
+apps/web/next-env.d.ts
+*.tsbuildinfo
+npm-debug.log*
+
+# Ferramentas
+.DS_Store
+*.log
+playwright-report/
+test-results/
