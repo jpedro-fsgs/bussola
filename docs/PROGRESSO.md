@@ -84,7 +84,7 @@ ss -ltnp | grep -E ':(3100|5433)\b'
 **Entregue**
 - `/status` (frescor por camada, última execução por job, histórico, `source_files`, volumes, backups), `/api/health`.
 - Mediana/percentil setoriais completos no valuation/KPIs; `multiplos_setor` em todos os 299 ativos.
-- Backup `scripts/backup.sh` (pg_dump -Fc, checksum, retenção 14 dias) e `scripts/restore_test.sh`; teste real: dump de 27 MB restaurado em `bussola_restore_test` com contagens idênticas (quotes 401.569; indicators_fundamentais 299; valuation 299; indicators_tech 893; fs_canonical 4.178; fs_raw 1.285.745; flow_daily 19.220; alerts 6 no momento do teste).
+- Backup `scripts/backup.sh` (pg_dump -Fc, checksum, retenção 14 dias) e `scripts/restore_test.sh`; testes reais: dump de 27 MB restaurado em `bussola_restore_test` com contagens idênticas (quotes 401.569; indicators_fundamentais 299; valuation 299; indicators_tech 893; fs_canonical 4.178; fs_raw 1.285.745; flow_daily 19.220). O primeiro teste foi rodado com 6 alertas de teste (restaurado=6); após a limpeza dos dados de teste, novo backup + restauração confirmaram alerts 0. Dois backups em `data/backups/` (013243 e 013919).
 - `scripts/cron.bussola` documentado (não instalado); `./bussola` CLI e `Makefile`; `docker-compose.yml` + Dockerfiles validados por `docker compose config`.
 - `/como-calculamos` completo (fórmulas, premissas, adaptações, limitações, changelog v1.0.0).
 - E2E Playwright + axe: 10 rotas sem erros de console; axe sem violações críticas/sérias em home, ficha (visão/documentos), screener, comparar, carteira, watchlist, metodologia e status; tema claro/escuro; mobile 390 px e 320 px sem overflow.

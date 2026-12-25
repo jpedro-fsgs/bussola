@@ -141,7 +141,7 @@ CRON_TZ=America/Sao_Paulo
 
 Em Docker, troque `./bussola etl <job>` por `docker compose run --rm etl python -m bussola_etl <job>` e `./bussola backup` por um `pg_dump` contra o serviço `db`.
 
-**Backup e restauração.** `./bussola backup` gera `data/backups/bussola-AAAAMMDD-HHMMSS.dump` (`pg_dump -Fc`, compressão 6, `--no-owner --no-privileges`), checksum `.sha256` e remove arquivos com mais de 14 dias. `./bussola restore-test` restaura o dump mais recente em um banco temporário `bussola_restore_test`, compara contagens com produção e apaga o temporário. Teste realizado em 25/12/2026: 27 MB; todas as contagens bateram (quotes 401.569, indicators_fundamentais 299, valuation 299, indicators_tech 893, fs_canonical 4.178, fs_raw 1.285.745). Para restaurar de verdade:
+**Backup e restauração.** `./bussola backup` gera `data/backups/bussola-AAAAMMDD-HHMMSS.dump` (`pg_dump -Fc`, compressão 6, `--no-owner --no-privileges`), checksum `.sha256` e remove arquivos com mais de 14 dias. `./bussola restore-test` restaura o dump mais recente em um banco temporário `bussola_restore_test`, compara contagens com produção e apaga o temporário. Testes realizados em 25/12/2026: dump de 27 MB; todas as contagens bateram (quotes 401.569, indicators_fundamentais 299, valuation 299, indicators_tech 893, fs_canonical 4.178, fs_raw 1.285.745, flow_daily 19.220, alerts 0 após a limpeza dos dados de teste). Para restaurar de verdade:
 
 ```bash
 pg_restore --clean --if-exists --no-owner --no-privileges -d "$DATABASE_URL" data/backups/bussola-XXXX.dump
