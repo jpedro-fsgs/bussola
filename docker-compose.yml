@@ -1,0 +1,72 @@
+name: bussola
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: bussola-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bussola}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bussola_local_only}
+      POSTGRES_DB: ${POSTGRES_DB:-bussola}
+      TZ: America/Sao_Paulo
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # aplica as migrações idempotentes na primeira inicialização do volume
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bussola} -d ${POSTGRES_DB:-bussola}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    container_name: bussola-web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-bussola}:${POSTGRES_PASSWORD:-bussola_local_only}@db:5432/${POSTGRES_DB:-bussola}
+      NODE_ENV: production
+      TZ: America/Sao_Paulo
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3100}:3100"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    mem_limit: 768m
+
+  # Serviço de ferramentas: não fica em execução contínua (restart: "no").
+  # Uso: docker compose run --rm etl python -m bussola_etl <job>
+  etl:
+    build:
+      context: .
+      dockerfile: services/etl/Dockerfile
+    container_name: bussola-etl
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-bussola}:${POSTGRES_PASSWORD:-bussola_local_only}@db:5432/${POSTGRES_DB:-bussola}
+      BUSSOLA_ROOT: /app
+      BUSSOLA_DATA_DIR: /app/data
+      BRAPI_TOKEN: ${BRAPI_TOKEN:-}
+      TZ: America/Sao_Paulo
+    volumes:
+      - ./data/raw:/app/data/raw
+      - ./data/quarentena:/app/data/quarentena
+    mem_limit: 1024m
+
+volumes:
+  pgdata:

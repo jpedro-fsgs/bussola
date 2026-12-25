@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Bússola — CLI operacional (fallback quando `make` não está instalado).
+# Equivalente aos alvos principais do Makefile; usa Docker se acessível, senão Postgres local + Next.js.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+PY="$ROOT/services/etl/.venv/bin/python"
+WEB="$ROOT/apps/web"
+cd "$ROOT"
+cmd="${1:-help}"; [ $# -gt 0 ] && shift || true
+docker_ok() { docker info >/dev/null 2>&1; }
+
+case "$cmd" in
+  help)
+    cat <<'EOF'
+Bússola — comandos:
+  ./bussola up                 sobe Postgres local (5433) + Next.js (3100), migra e faz build se necessário
+  ./bussola down               para web e Postgres locais (ou docker compose down se Docker acessível)
+  ./bussola status             /api/health + portas 3100/5433
+  ./bussola build              build de produção do Next.js
+  ./bussola restart            reinicia o web local
+  ./bussola etl <job> [...]    roda o ETL: catalog, quotes, macro, fundamentals, bdi, vlmo, indices, brapi, compute, ping, migrate, daily
+  ./bussola daily              sequência diária de ETLs (BUSSOLA_DAILY_JOBS para personalizar)
+  ./bussola test               pytest (ETL) + vitest (web)
+  ./bussola smoke              smoke/E2E Playwright + axe (web precisa estar no ar)
+  ./bussola backup             pg_dump -Fc em data/backups (retenção 14 dias)
+  ./bussola restore-test       restaura o último backup em banco temporário e compara contagens
+  ./bussola logs               acompanha data/logs/web.log
+  ./bussola docker-up          docker compose up -d --build (quando Docker acessível)
+  ./bussola docker-down        docker compose down
+EOF
+    ;;
+  up)
+    if docker_ok; then docker compose up -d --build; echo "Docker: acompanhe com 'docker compose ps' e rode 'docker compose run --rm etl python -m bussola_etl migrate' se necessário"; exit 0; fi
+    echo "Docker indisponível neste shell — usando fallback local (Postgres 16 em 127.0.0.1:5433 + Next.js em 127.0.0.1:3100)"
+    ./scripts/pg.sh start
+    "$PY" -m bussola_etl migrate
+    [ -d "$WEB/node_modules" ] || (cd "$WEB" && npm install --no-audit --no-fund)
+    [ -f "$WEB/.next/BUILD_ID" ] || (cd "$WEB" && npm run build)
+    ./scripts/web.sh start
+    ;;
+  down)
+    if docker_ok; then docker compose down; else ./scripts/web.sh stop || true; ./scripts/pg.sh stop || true; fi
+    ;;
+  build) (cd "$WEB" && npm run build) ;;
+  restart) ./scripts/web.sh restart ;;
+  etl)
+    if [ $# -lt 1 ]; then echo "uso: ./bussola etl <job> [args...]" >&2; exit 2; fi
+    exec "$PY" -m bussola_etl "$@"
+    ;;
+  daily) exec "$PY" -m bussola_etl daily ;;
+  migrate) exec "$PY" -m bussola_etl migrate ;;
+  test)
+    (cd "$ROOT/services/etl" && "$PY" -m pytest -q)
+    (cd "$WEB" && npm test)
+    ;;
+  smoke) (cd "$WEB" && node scripts/smoke.mjs) ;;
+  backup) ./scripts/backup.sh ;;
+  restore-test) ./scripts/restore_test.sh ;;
+  logs) tail -n 80 -f "$ROOT/data/logs/web.log" ;;
+  status)
+    curl -sS -m 5 http://127.0.0.1:3100/api/health; echo
+    ss -ltnp 2>/dev/null | grep -E ':(3100|5433)\b' || true
+    ;;
+  docker-up) docker compose up -d --build ;;
+  docker-down) docker compose down ;;
+  *) echo "comando desconhecido: $cmd (use ./bussola help)" >&2; exit 2 ;;
+esac

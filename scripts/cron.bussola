@@ -1,0 +1,26 @@
+# Bússola — agenda de referência (America/Sao_Paulo).
+# NÃO foi instalado automaticamente nesta VPS (permissão não garantida).
+# Para instalar, como administrador: crontab /home/myoui/bussola/scripts/cron.bussola
+# Em Docker, troque `./bussola etl <job>` por: docker compose run --rm etl python -m bussola_etl <job>
+CRON_TZ=America/Sao_Paulo
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+
+# dias úteis 18:40 — cotações COTAHIST (anual do ano + anterior; incremental por upsert)
+40 18 * * 1-5 cd /home/myoui/bussola && ./bussola etl quotes >> data/logs/cron.log 2>&1
+# diário 07:30 — macro (BCB SGS + Tesouro Transparente)
+30 7 * * * cd /home/myoui/bussola && ./bussola etl macro >> data/logs/cron.log 2>&1
+# dias úteis 19:30 — BDI aluguel
+30 19 * * 1-5 cd /home/myoui/bussola && ./bussola etl bdi >> data/logs/cron.log 2>&1
+# diário 07:00 — VLMO insiders
+0 7 * * * cd /home/myoui/bussola && ./bussola etl vlmo >> data/logs/cron.log 2>&1
+# domingo 03:00 — catálogo CVM (FCA/DFP) + fundamentos (10 anos)
+0 3 * * 0 cd /home/myoui/bussola && ./bussola etl catalog >> data/logs/cron.log 2>&1 && ./bussola etl fundamentals >> data/logs/cron.log 2>&1
+# domingo 04:00 — carteiras de índices e proxy IBOV/IFIX
+0 4 * * 0 cd /home/myoui/bussola && ./bussola etl indices >> data/logs/cron.log 2>&1
+# diário 20:00 — indicadores, valuation, técnica, volume profile e alertas
+0 20 * * * cd /home/myoui/bussola && ./bussola etl compute >> data/logs/cron.log 2>&1
+# diário 02:00 — backup (pg_dump -Fc; retenção 14 dias)
+0 2 * * * cd /home/myoui/bussola && ./bussola backup >> data/logs/cron.log 2>&1
+# mensal dia 1 às 06:00 — brapi (opcional; só faz algo com BRAPI_TOKEN)
+0 6 1 * * cd /home/myoui/bussola && ./bussola etl brapi >> data/logs/cron.log 2>&1
